@@ -390,4 +390,45 @@ mod tests {
         let empty = MPTokenIssuanceSetFlag::from_bits(0);
         assert!(empty.is_empty());
     }
+
+    #[test]
+    fn test_transaction_trait_methods() {
+        use crate::models::transactions::Transaction;
+        let txn = MPTokenIssuanceSet {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceSet,
+                flags: vec![MPTokenIssuanceSetFlag::TfMPTLock].into(),
+                ..Default::default()
+            },
+            mptoken_issuance_id: "00000001A407AF5856CEFBF81F3D4A0000000000A407AF58".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            *txn.get_transaction_type(),
+            TransactionType::MPTokenIssuanceSet
+        );
+        assert_eq!(
+            txn.get_common_fields().account.as_ref(),
+            "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"
+        );
+    }
+
+    #[test]
+    fn test_with_flags_builder() {
+        use crate::models::transactions::Transaction;
+        let txn = MPTokenIssuanceSet {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceSet,
+                ..Default::default()
+            },
+            mptoken_issuance_id: "00000001A407AF5856CEFBF81F3D4A0000000000A407AF58".into(),
+            ..Default::default()
+        }
+        .with_flags(vec![MPTokenIssuanceSetFlag::TfMPTLock]);
+
+        assert!(txn.has_flag(&MPTokenIssuanceSetFlag::TfMPTLock));
+        assert!(txn.validate().is_ok());
+    }
 }

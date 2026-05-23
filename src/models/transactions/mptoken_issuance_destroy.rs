@@ -154,4 +154,28 @@ mod tests {
 
         assert!(txn.validate().is_err());
     }
+
+    #[test]
+    fn test_transaction_trait_methods() {
+        use crate::models::transactions::Transaction;
+        let mut txn = MPTokenIssuanceDestroy {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceDestroy,
+                ..Default::default()
+            },
+            mptoken_issuance_id: "00000001A407AF5856CEFBF81F3D4A0000000000A407AF58".into(),
+        };
+        assert_eq!(
+            *txn.get_transaction_type(),
+            TransactionType::MPTokenIssuanceDestroy
+        );
+        assert_eq!(
+            txn.get_common_fields().account.as_ref(),
+            "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"
+        );
+        // exercise get_mut_common_fields via Transaction trait
+        Transaction::get_mut_common_fields(&mut txn).sequence = Some(42);
+        assert_eq!(txn.common_fields.sequence, Some(42));
+    }
 }

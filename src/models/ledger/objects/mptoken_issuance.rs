@@ -309,5 +309,24 @@ mod tests {
             "LsmfMPTCanMutateMetadata should parse"
         );
         assert!(MPTokenIssuanceMutableFlag::try_from(0x00000001).is_err());
+        // cover all remaining match arms
+        assert!(MPTokenIssuanceMutableFlag::try_from(0x00000002).is_ok());
+        assert!(MPTokenIssuanceMutableFlag::try_from(0x00000004).is_ok());
+        assert!(MPTokenIssuanceMutableFlag::try_from(0x00000008).is_ok());
+        assert!(MPTokenIssuanceMutableFlag::try_from(0x00000010).is_ok());
+        assert!(MPTokenIssuanceMutableFlag::try_from(0x00000020).is_ok());
+        assert!(MPTokenIssuanceMutableFlag::try_from(0x00000040).is_ok());
+    }
+
+    #[test]
+    fn test_issuance_flag_try_from() {
+        assert!(MPTokenIssuanceFlag::try_from(0x00000001).is_ok());
+        assert!(MPTokenIssuanceFlag::try_from(0x00000002).is_ok());
+        assert!(MPTokenIssuanceFlag::try_from(0x00000004).is_ok());
+        assert!(MPTokenIssuanceFlag::try_from(0x00000008).is_ok());
+        assert!(MPTokenIssuanceFlag::try_from(0x00000010).is_ok());
+        assert!(MPTokenIssuanceFlag::try_from(0x00000020).is_ok());
+        assert!(MPTokenIssuanceFlag::try_from(0x00000040).is_ok());
+        assert!(MPTokenIssuanceFlag::try_from(0x00000080).is_err());
     }
 }

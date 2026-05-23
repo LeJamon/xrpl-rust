@@ -130,6 +130,28 @@ mod tests {
     }
 
     #[test]
+    fn test_validate_ok() {
+        let mptoken = MPToken {
+            common_fields: CommonFields {
+                flags: FlagCollection(vec![]),
+                ledger_entry_type: LedgerEntryType::MPToken,
+                index: Some(Cow::from(
+                    "BFA9BE27383FA315651E26FDE1FA30815C5A5D0544EE10EC33D3E92532993769",
+                )),
+                ledger_index: None,
+            },
+            account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh".into(),
+            mptoken_issuance_id: "00000001A407AF5856CEFBF81F3D4A0000000000A407AF58".into(),
+            mpt_amount: "0".into(),
+            previous_txn_id: "E3FE6EA3D48F0C2B639448020EA4F03D4F4F8FFDB243A852A0F59177921B4879"
+                .into(),
+            previous_txn_lgr_seq: 0,
+            owner_node: None,
+        };
+        assert!(mptoken.validate().is_ok());
+    }
+
+    #[test]
     fn test_ledger_entry_type() {
         let mptoken = MPToken {
             common_fields: CommonFields {

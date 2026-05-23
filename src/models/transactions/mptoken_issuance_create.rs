@@ -570,4 +570,25 @@ mod tests {
         let all = MPTokenIssuanceCreateFlag::from_bits(0x0000007E);
         assert_eq!(all.len(), 6);
     }
+
+    #[test]
+    fn test_transaction_trait_methods() {
+        use crate::models::transactions::Transaction;
+        let txn = MPTokenIssuanceCreate {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceCreate,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(
+            *txn.get_transaction_type(),
+            TransactionType::MPTokenIssuanceCreate
+        );
+        assert_eq!(
+            txn.get_common_fields().account.as_ref(),
+            "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"
+        );
+    }
 }
