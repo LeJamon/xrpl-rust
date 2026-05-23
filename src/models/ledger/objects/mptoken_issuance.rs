@@ -7,7 +7,9 @@ use serde_with::skip_serializing_none;
 use strum_macros::{AsRefStr, Display, EnumIter};
 
 use crate::_serde::opt_lgr_obj_flags;
-use crate::models::{ledger::objects::LedgerEntryType, FlagCollection, Model};
+use crate::models::{
+    ledger::objects::LedgerEntryType, FlagCollection, Model, XRPLModelException, XRPLModelResult,
+};
 
 use super::{CommonFields, LedgerObject};
 
@@ -150,7 +152,16 @@ pub struct MPTokenIssuance<'a> {
     pub mutable_flags: Option<FlagCollection<MPTokenIssuanceMutableFlag>>,
 }
 
-impl<'a> Model for MPTokenIssuance<'a> {}
+impl<'a> Model for MPTokenIssuance<'a> {
+    fn get_errors(&self) -> XRPLModelResult<()> {
+        if self.common_fields.index.is_none() && self.common_fields.ledger_index.is_none() {
+            return Err(XRPLModelException::MissingField(
+                "index or ledger_index".into(),
+            ));
+        }
+        Ok(())
+    }
+}
 
 impl<'a> LedgerObject<MPTokenIssuanceFlag> for MPTokenIssuance<'a> {
     fn get_ledger_entry_type(&self) -> LedgerEntryType {
@@ -242,7 +253,7 @@ mod tests {
                 flags: FlagCollection(vec![]),
                 ledger_entry_type: LedgerEntryType::MPTokenIssuance,
                 index: None,
-                ledger_index: None,
+                ledger_index: Some(Cow::from("1000000")),
             },
             issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
             asset_scale: None,
@@ -259,6 +270,32 @@ mod tests {
         };
 
         assert!(issuance.validate().is_ok());
+    }
+
+    #[test]
+    fn test_missing_index_and_ledger_index_error() {
+        let issuance = MPTokenIssuance {
+            common_fields: CommonFields {
+                flags: FlagCollection(vec![]),
+                ledger_entry_type: LedgerEntryType::MPTokenIssuance,
+                index: None,
+                ledger_index: None,
+            },
+            issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+            asset_scale: None,
+            maximum_amount: None,
+            outstanding_amount: "0".into(),
+            transfer_fee: None,
+            mptoken_metadata: None,
+            sequence: 1,
+            owner_node: None,
+            previous_txn_id: "0000000000000000000000000000000000000000000000000000000000000000"
+                .into(),
+            previous_txn_lgr_seq: 0,
+            mutable_flags: None,
+        };
+
+        assert!(issuance.validate().is_err());
     }
 
     #[test]

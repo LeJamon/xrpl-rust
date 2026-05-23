@@ -5,7 +5,7 @@ use serde_repr::{Deserialize_repr, Serialize_repr};
 use serde_with::skip_serializing_none;
 use strum_macros::{AsRefStr, Display, EnumIter};
 
-use crate::models::{ledger::objects::LedgerEntryType, Model};
+use crate::models::{ledger::objects::LedgerEntryType, Model, XRPLModelException, XRPLModelResult};
 
 use super::{CommonFields, LedgerObject};
 
@@ -57,7 +57,16 @@ pub struct MPToken<'a> {
     pub owner_node: Option<Cow<'a, str>>,
 }
 
-impl<'a> Model for MPToken<'a> {}
+impl<'a> Model for MPToken<'a> {
+    fn get_errors(&self) -> XRPLModelResult<()> {
+        if self.common_fields.index.is_none() && self.common_fields.ledger_index.is_none() {
+            return Err(XRPLModelException::MissingField(
+                "index or ledger_index".into(),
+            ));
+        }
+        Ok(())
+    }
+}
 
 impl<'a> LedgerObject<MPTokenFlag> for MPToken<'a> {
     fn get_ledger_entry_type(&self) -> LedgerEntryType {
@@ -97,6 +106,27 @@ mod tests {
         let serialized = serde_json::to_string(&mptoken).unwrap();
         let deserialized: MPToken = serde_json::from_str(&serialized).unwrap();
         assert_eq!(mptoken, deserialized);
+    }
+
+    #[test]
+    fn test_missing_index_and_ledger_index_error() {
+        let mptoken = MPToken {
+            common_fields: CommonFields {
+                flags: FlagCollection(vec![]),
+                ledger_entry_type: LedgerEntryType::MPToken,
+                index: None,
+                ledger_index: None,
+            },
+            account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh".into(),
+            mptoken_issuance_id: "00000001A407AF5856CEFBF81F3D4A0000000000A407AF58".into(),
+            mpt_amount: "0".into(),
+            previous_txn_id: "E3FE6EA3D48F0C2B639448020EA4F03D4F4F8FFDB243A852A0F59177921B4879"
+                .into(),
+            previous_txn_lgr_seq: 0,
+            owner_node: None,
+        };
+
+        assert!(mptoken.validate().is_err());
     }
 
     #[test]
