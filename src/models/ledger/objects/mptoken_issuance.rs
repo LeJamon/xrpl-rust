@@ -1,38 +1,100 @@
 use alloc::borrow::Cow;
+use core::convert::TryFrom;
 
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 use serde_with::skip_serializing_none;
 use strum_macros::{AsRefStr, Display, EnumIter};
 
-use crate::models::{ledger::objects::LedgerEntryType, Model};
+use crate::models::{ledger::objects::LedgerEntryType, FlagCollection, Model};
 
 use super::{CommonFields, LedgerObject};
 
-/// Ledger-object flags for the `MPTokenIssuance` object.
+/// Flags that describe the persistent state of an `MPTokenIssuance` ledger object.
 ///
-/// See `MPTokenIssuance` flags:
+/// See MPTokenIssuance flags:
 /// `<https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types/mptokenissuance>`
 #[derive(
     Debug, Eq, PartialEq, Clone, Serialize_repr, Deserialize_repr, Display, AsRefStr, EnumIter,
 )]
 #[repr(u32)]
 pub enum MPTokenIssuanceFlag {
-    /// The MPT issuance is locked; no holder can send or receive tokens.
-    LsfMPTLocked = 0x0001,
-    /// The issuer retains the ability to lock the issuance or individual
-    /// holders.
-    LsfMPTCanLock = 0x0002,
-    /// Holders must be individually authorized before they can hold this MPT.
-    LsfMPTRequireAuth = 0x0004,
-    /// This MPT can be placed into escrows.
-    LsfMPTCanEscrow = 0x0008,
+    /// The issuance is currently locked.
+    LsfMPTLocked = 0x00000001,
+    /// The issuer can lock individual holders or the entire issuance.
+    LsfMPTCanLock = 0x00000002,
+    /// Individual holders must be authorized before they can hold this token.
+    LsfMPTRequireAuth = 0x00000004,
+    /// This MPT can be held in escrow.
+    LsfMPTCanEscrow = 0x00000008,
     /// This MPT can be traded on the DEX.
-    LsfMPTCanTrade = 0x0010,
-    /// This MPT can be transferred between non-issuer holders.
-    LsfMPTCanTransfer = 0x0020,
-    /// The issuer can clawback MPTs from holders.
-    LsfMPTCanClawback = 0x0040,
+    LsfMPTCanTrade = 0x00000010,
+    /// This MPT can be transferred between accounts (other than issuer ↔ holder).
+    LsfMPTCanTransfer = 0x00000020,
+    /// The issuer can claw back tokens from holders.
+    LsfMPTCanClawback = 0x00000040,
+}
+
+impl TryFrom<u32> for MPTokenIssuanceFlag {
+    type Error = ();
+
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0x00000001 => Ok(MPTokenIssuanceFlag::LsfMPTLocked),
+            0x00000002 => Ok(MPTokenIssuanceFlag::LsfMPTCanLock),
+            0x00000004 => Ok(MPTokenIssuanceFlag::LsfMPTRequireAuth),
+            0x00000008 => Ok(MPTokenIssuanceFlag::LsfMPTCanEscrow),
+            0x00000010 => Ok(MPTokenIssuanceFlag::LsfMPTCanTrade),
+            0x00000020 => Ok(MPTokenIssuanceFlag::LsfMPTCanTransfer),
+            0x00000040 => Ok(MPTokenIssuanceFlag::LsfMPTCanClawback),
+            _ => Err(()),
+        }
+    }
+}
+
+/// Mutable-flags bitmask stored in `sfMutableFlags` on an `MPTokenIssuance` ledger object.
+/// These bits indicate which properties the issuer may update after creation.
+///
+/// See MPTokenIssuanceMutable flags (rippled `LedgerFormats.h`).
+#[derive(
+    Debug, Eq, PartialEq, Clone, Serialize_repr, Deserialize_repr, Display, AsRefStr, EnumIter,
+)]
+#[repr(u32)]
+pub enum MPTokenIssuanceMutableFlag {
+    /// The issuer may toggle the `lsfMPTCanLock` flag after creation.
+    LsmfMPTCanMutateCanLock = 0x00000002,
+    /// The issuer may toggle the `lsfMPTRequireAuth` flag after creation.
+    LsmfMPTCanMutateRequireAuth = 0x00000004,
+    /// The issuer may toggle the `lsfMPTCanEscrow` flag after creation.
+    LsmfMPTCanMutateCanEscrow = 0x00000008,
+    /// The issuer may toggle the `lsfMPTCanTrade` flag after creation.
+    LsmfMPTCanMutateCanTrade = 0x00000010,
+    /// The issuer may toggle the `lsfMPTCanTransfer` flag after creation.
+    LsmfMPTCanMutateCanTransfer = 0x00000020,
+    /// The issuer may toggle the `lsfMPTCanClawback` flag after creation.
+    LsmfMPTCanMutateCanClawback = 0x00000040,
+    /// The issuer may update the `MPTokenMetadata` field after creation.
+    LsmfMPTCanMutateMetadata = 0x00010000,
+    /// The issuer may update the `TransferFee` field after creation.
+    LsmfMPTCanMutateTransferFee = 0x00020000,
+}
+
+impl TryFrom<u32> for MPTokenIssuanceMutableFlag {
+    type Error = ();
+
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0x00000002 => Ok(MPTokenIssuanceMutableFlag::LsmfMPTCanMutateCanLock),
+            0x00000004 => Ok(MPTokenIssuanceMutableFlag::LsmfMPTCanMutateRequireAuth),
+            0x00000008 => Ok(MPTokenIssuanceMutableFlag::LsmfMPTCanMutateCanEscrow),
+            0x00000010 => Ok(MPTokenIssuanceMutableFlag::LsmfMPTCanMutateCanTrade),
+            0x00000020 => Ok(MPTokenIssuanceMutableFlag::LsmfMPTCanMutateCanTransfer),
+            0x00000040 => Ok(MPTokenIssuanceMutableFlag::LsmfMPTCanMutateCanClawback),
+            0x00010000 => Ok(MPTokenIssuanceMutableFlag::LsmfMPTCanMutateMetadata),
+            0x00020000 => Ok(MPTokenIssuanceMutableFlag::LsmfMPTCanMutateTransferFee),
+            _ => Err(()),
+        }
+    }
 }
 
 /// The `MPTokenIssuance` ledger object defines the properties and metadata of
@@ -46,8 +108,7 @@ pub struct MPTokenIssuance<'a> {
     /// The base fields for all ledger object models.
     #[serde(flatten)]
     pub common_fields: CommonFields<'a, MPTokenIssuanceFlag>,
-    /// The address of the account that controls both the issuance amounts
-    /// and characteristics of a particular fungible token.
+    /// The account that issued this MPT.
     pub issuer: Cow<'a, str>,
     /// An asset scale is the difference, in terms of orders of magnitude,
     /// between a standard unit and a corresponding fractional unit. The
@@ -82,6 +143,9 @@ pub struct MPTokenIssuance<'a> {
     /// The index of the ledger that contains the transaction that most
     /// recently modified this object.
     pub previous_txn_lgr_seq: u32,
+    /// Bitmask of which fields the issuer may mutate after creation.
+    /// Stored as `sfMutableFlags` on-ledger.
+    pub mutable_flags: Option<FlagCollection<MPTokenIssuanceMutableFlag>>,
 }
 
 impl<'a> Model for MPTokenIssuance<'a> {}
@@ -110,7 +174,7 @@ mod tests {
                 index: Some(Cow::from(
                     "BFA9BE27383FA315651E26FDE1FA30815C5A5D0544EE10EC33D3E92532993769",
                 )),
-                ledger_index: None,
+                ledger_index: Some(Cow::from("87654321")),
             },
             issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
             asset_scale: Some(2),
@@ -123,6 +187,9 @@ mod tests {
             previous_txn_id: "E3FE6EA3D48F0C2B639448020EA4F03D4F4F8FFDB243A852A0F59177921B4879"
                 .into(),
             previous_txn_lgr_seq: 654321,
+            mutable_flags: Some(FlagCollection(vec![
+                MPTokenIssuanceMutableFlag::LsmfMPTCanMutateTransferFee,
+            ])),
         };
 
         let serialized = serde_json::to_string(&issuance).unwrap();
@@ -136,8 +203,10 @@ mod tests {
             common_fields: CommonFields {
                 flags: FlagCollection(vec![]),
                 ledger_entry_type: LedgerEntryType::MPTokenIssuance,
-                index: None,
-                ledger_index: None,
+                index: Some(Cow::from(
+                    "A44128B79CAB60A1C97A72F5A4B0F43F04ABBE65B8B1C6AC24CF27E6DEA3B2A",
+                )),
+                ledger_index: Some(Cow::from("1000000")),
             },
             issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
             asset_scale: None,
@@ -150,6 +219,7 @@ mod tests {
             previous_txn_id: "E3FE6EA3D48F0C2B639448020EA4F03D4F4F8FFDB243A852A0F59177921B4879"
                 .into(),
             previous_txn_lgr_seq: 100,
+            mutable_flags: None,
         };
 
         assert_eq!(
@@ -178,8 +248,22 @@ mod tests {
             previous_txn_id: "0000000000000000000000000000000000000000000000000000000000000000"
                 .into(),
             previous_txn_lgr_seq: 0,
+            mutable_flags: None,
         };
 
         assert!(issuance.validate().is_ok());
+    }
+
+    #[test]
+    fn test_mutable_flag_variants() {
+        assert!(
+            MPTokenIssuanceMutableFlag::try_from(0x00020000).is_ok(),
+            "LsmfMPTCanMutateTransferFee should parse"
+        );
+        assert!(
+            MPTokenIssuanceMutableFlag::try_from(0x00010000).is_ok(),
+            "LsmfMPTCanMutateMetadata should parse"
+        );
+        assert!(MPTokenIssuanceMutableFlag::try_from(0x00000001).is_err());
     }
 }

@@ -309,6 +309,7 @@ mod test {
                 transaction_type: TransactionType::MPTokenIssuanceCreate,
                 fee: Some("10".into()),
                 sequence: Some(1),
+                flags: vec![MPTokenIssuanceCreateFlag::TfMPTCanTransfer].into(),
                 ..Default::default()
             },
             asset_scale: Some(2),
@@ -332,10 +333,10 @@ mod test {
             "expected TransferFee 314 (14013A) in hex"
         );
 
-        // Flags = 0: 0x22 + 0x00000000
+        // Flags = TfMPTCanTransfer (0x20): 0x22 + 0x00000020
         assert!(
-            hex.contains("2200000000"),
-            "expected Flags 0 (2200000000) in hex"
+            hex.contains("2200000020"),
+            "expected Flags TfMPTCanTransfer (2200000020) in hex"
         );
 
         // Sequence = 1: 0x24 + 0x00000001
@@ -580,5 +581,41 @@ mod test {
         let hex1 = encode(&txn).expect("first encode failed");
         let hex2 = encode(&txn).expect("second encode failed");
         assert_eq!(hex1, hex2, "encoding should be deterministic");
+    }
+
+    // ── Hash192 round-trip ─────────────────────────────────────────────
+
+    /// Encode a transaction that includes a Hash192 field (MPTokenIssuanceID),
+    /// then decode the result and verify the field value survives the round-trip.
+    #[test]
+    fn test_hash192_encode_decode_roundtrip() {
+        use crate::core::binarycodec::{decode, encode};
+
+        let issuance_id = "00000001A407AF5856CEFBF81F3D4A00AABBCCDD11223344";
+        let txn = MPTokenIssuanceDestroy {
+            common_fields: CommonFields {
+                account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh".into(),
+                transaction_type: TransactionType::MPTokenIssuanceDestroy,
+                fee: Some("10".into()),
+                sequence: Some(1),
+                ..Default::default()
+            },
+            mptoken_issuance_id: issuance_id.into(),
+        };
+
+        let encoded = encode(&txn).expect("encode MPTokenIssuanceDestroy failed");
+        let decoded = decode(&encoded).expect("decode failed");
+
+        let decoded_id = decoded
+            .get("MPTokenIssuanceID")
+            .expect("MPTokenIssuanceID missing from decoded output")
+            .as_str()
+            .expect("MPTokenIssuanceID is not a string");
+
+        assert_eq!(
+            decoded_id.to_uppercase(),
+            issuance_id.to_uppercase(),
+            "Hash192 value did not survive encode->decode round-trip"
+        );
     }
 }

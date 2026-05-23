@@ -105,15 +105,17 @@ mod tests {
             common_fields: CommonFields {
                 flags: FlagCollection(vec![]),
                 ledger_entry_type: LedgerEntryType::MPToken,
-                index: None,
-                ledger_index: None,
+                index: Some(Cow::from(
+                    "CF9421C5E0A80C7BC5F52A3566CCBD2E8F14C3DA1E65F3F3AB1EC5B5A3BDFEA",
+                )),
+                ledger_index: Some(Cow::from("5000000")),
             },
             account: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh".into(),
             mptoken_issuance_id: "00000001A407AF5856CEFBF81F3D4A0000000000A407AF58".into(),
             mpt_amount: "0".into(),
             previous_txn_id: "E3FE6EA3D48F0C2B639448020EA4F03D4F4F8FFDB243A852A0F59177921B4879"
                 .into(),
-            previous_txn_lgr_seq: 100,
+            previous_txn_lgr_seq: 4999998,
             owner_node: None,
         };
 

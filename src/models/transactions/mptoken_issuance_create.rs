@@ -16,10 +16,10 @@ use super::{CommonFields, CommonTransactionBuilder};
 
 /// Maximum transfer fee value (50000 = 50.000%).
 const MAX_MPT_TRANSFER_FEE: u16 = 50000;
-
-/// Maximum asset scale value. Rippled preflight does not cap this directly;
-/// the practical ceiling is 19 (bounded by maxMPTokenAmount, approximately 2^63).
+/// Maximum asset scale value per XLS-89.
 const MAX_MPT_ASSET_SCALE: u8 = 19;
+/// Maximum MPT metadata byte length per XLS-89.
+const MAX_MPT_METADATA_BYTES: usize = 1024;
 
 /// Transactions of the MPTokenIssuanceCreate type support additional values
 /// in the Flags field.
@@ -112,7 +112,7 @@ pub struct MPTokenIssuanceCreate<'a> {
     #[serde(flatten)]
     pub common_fields: CommonFields<'a, MPTokenIssuanceCreateFlag>,
     /// The number of decimal places for the MPT value. Must be in the
-    /// range 0-9. Defaults to 0 if not provided.
+    /// range 0-19. Defaults to 0 if not provided.
     pub asset_scale: Option<u8>,
     /// Maximum supply of the MPT as a string-encoded unsigned 64-bit integer.
     pub maximum_amount: Option<Cow<'a, str>>,
@@ -128,6 +128,8 @@ impl<'a> Model for MPTokenIssuanceCreate<'a> {
     fn get_errors(&self) -> XRPLModelResult<()> {
         self._get_transfer_fee_error()?;
         self._get_asset_scale_error()?;
+        self._get_transfer_fee_requires_flag_error()?;
+        self._get_metadata_error()?;
         self.validate_currencies()
     }
 }
@@ -194,33 +196,53 @@ impl<'a> MPTokenIssuanceCreate<'a> {
     fn _get_transfer_fee_error(&self) -> XRPLModelResult<()> {
         if let Some(transfer_fee) = self.transfer_fee {
             if transfer_fee > MAX_MPT_TRANSFER_FEE {
-                Err(XRPLModelException::ValueTooHigh {
+                return Err(XRPLModelException::ValueTooHigh {
                     field: "transfer_fee".into(),
                     max: MAX_MPT_TRANSFER_FEE as u32,
                     found: transfer_fee as u32,
-                })
-            } else {
-                Ok(())
+                });
             }
-        } else {
-            Ok(())
         }
+        Ok(())
     }
 
     fn _get_asset_scale_error(&self) -> XRPLModelResult<()> {
         if let Some(scale) = self.asset_scale {
             if scale > MAX_MPT_ASSET_SCALE {
-                Err(XRPLModelException::ValueTooHigh {
+                return Err(XRPLModelException::ValueTooHigh {
                     field: "asset_scale".into(),
                     max: MAX_MPT_ASSET_SCALE as u32,
                     found: scale as u32,
-                })
-            } else {
-                Ok(())
+                });
             }
-        } else {
-            Ok(())
         }
+        Ok(())
+    }
+
+    fn _get_transfer_fee_requires_flag_error(&self) -> XRPLModelResult<()> {
+        if self.transfer_fee.is_some()
+            && !self.has_flag(&MPTokenIssuanceCreateFlag::TfMPTCanTransfer)
+        {
+            return Err(XRPLModelException::InvalidFieldCombination {
+                field: "transfer_fee",
+                other_fields: &["flags (TfMPTCanTransfer must be set)"],
+            });
+        }
+        Ok(())
+    }
+
+    fn _get_metadata_error(&self) -> XRPLModelResult<()> {
+        if let Some(metadata) = &self.mptoken_metadata {
+            let byte_len = metadata.len() / 2;
+            if byte_len > MAX_MPT_METADATA_BYTES {
+                return Err(XRPLModelException::ValueTooLong {
+                    field: "mptoken_metadata".into(),
+                    max: MAX_MPT_METADATA_BYTES,
+                    found: byte_len,
+                });
+            }
+        }
+        Ok(())
     }
 }
 
@@ -326,6 +348,7 @@ mod tests {
             common_fields: CommonFields {
                 account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
                 transaction_type: TransactionType::MPTokenIssuanceCreate,
+                flags: vec![MPTokenIssuanceCreateFlag::TfMPTCanTransfer].into(),
                 ..Default::default()
             },
             transfer_fee: Some(MAX_MPT_TRANSFER_FEE),
@@ -339,7 +362,7 @@ mod tests {
     fn test_asset_scale_error() {
         let txn = MPTokenIssuanceCreate {
             common_fields: CommonFields {
-                account: "rU4EE1FskCPJw5QkLx1iGgdWiJa6HeqYyb".into(),
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
                 transaction_type: TransactionType::MPTokenIssuanceCreate,
                 ..Default::default()
             },
@@ -382,6 +405,71 @@ mod tests {
         };
 
         assert!(txn.validate().is_err());
+    }
+
+    #[test]
+    fn test_transfer_fee_without_can_transfer_flag_error() {
+        let txn = MPTokenIssuanceCreate {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceCreate,
+                ..Default::default()
+            },
+            transfer_fee: Some(100),
+            ..Default::default()
+        };
+
+        assert!(txn.validate().is_err());
+    }
+
+    #[test]
+    fn test_transfer_fee_with_can_transfer_flag_ok() {
+        let txn = MPTokenIssuanceCreate {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceCreate,
+                flags: vec![MPTokenIssuanceCreateFlag::TfMPTCanTransfer].into(),
+                ..Default::default()
+            },
+            transfer_fee: Some(100),
+            ..Default::default()
+        };
+
+        assert!(txn.validate().is_ok());
+    }
+
+    #[test]
+    fn test_metadata_too_long_error() {
+        // 1025 bytes = 2050 hex chars
+        let metadata = "AB".repeat(1025);
+        let txn = MPTokenIssuanceCreate {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceCreate,
+                ..Default::default()
+            },
+            mptoken_metadata: Some(metadata.into()),
+            ..Default::default()
+        };
+
+        assert!(txn.validate().is_err());
+    }
+
+    #[test]
+    fn test_metadata_at_max_length_ok() {
+        // exactly 1024 bytes = 2048 hex chars
+        let metadata = "AB".repeat(1024);
+        let txn = MPTokenIssuanceCreate {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceCreate,
+                ..Default::default()
+            },
+            mptoken_metadata: Some(metadata.into()),
+            ..Default::default()
+        };
+
+        assert!(txn.validate().is_ok());
     }
 
     #[test]

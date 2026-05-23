@@ -9,7 +9,7 @@ use strum_macros::{AsRefStr, Display, EnumIter};
 
 use crate::models::{
     transactions::{Transaction, TransactionType},
-    Model, ValidateCurrencies, XRPLModelResult,
+    Model, XRPLModelResult,
 };
 
 use super::mptoken_issuance_set::{validate_holder_address, validate_mptoken_issuance_id};
@@ -56,16 +56,7 @@ impl MPTokenAuthorizeFlag {
 /// See MPTokenAuthorize:
 /// `<https://xrpl.org/docs/references/protocol/transactions/types/mptokenauthorize>`
 #[skip_serializing_none]
-#[derive(
-    Debug,
-    Default,
-    Serialize,
-    Deserialize,
-    PartialEq,
-    Eq,
-    Clone,
-    xrpl_rust_macros::ValidateCurrencies,
-)]
+#[derive(Debug, Default, Serialize, Deserialize, PartialEq, Eq, Clone)]
 #[serde(rename_all = "PascalCase")]
 pub struct MPTokenAuthorize<'a> {
     /// The base fields for all transaction models.
@@ -88,7 +79,7 @@ impl<'a> Model for MPTokenAuthorize<'a> {
         if let Some(holder) = self.holder.as_deref() {
             validate_holder_address(holder)?;
         }
-        self.validate_currencies()
+        Ok(())
     }
 }
 
