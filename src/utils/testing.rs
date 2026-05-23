@@ -19,12 +19,16 @@ pub const COMMON_NETWORK_ERRORS: &[&str] = &[
     "network",
     "connection",
     "timeout",
+    "timed out",
     "Connection refused",
     "Connection reset",
     "Connection timed out",
     "No route to host",
     "Network is unreachable",
     "ConnectError",
+    // Faucet errors
+    "Funding request timed out",
+    "faucet",
     // DNS resolution errors
     "dns error",
     "failed to lookup address",
