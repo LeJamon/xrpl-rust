@@ -6,6 +6,7 @@ use serde_repr::{Deserialize_repr, Serialize_repr};
 use serde_with::skip_serializing_none;
 use strum_macros::{AsRefStr, Display, EnumIter};
 
+use crate::_serde::opt_lgr_obj_flags;
 use crate::models::{ledger::objects::LedgerEntryType, FlagCollection, Model};
 
 use super::{CommonFields, LedgerObject};
@@ -145,6 +146,7 @@ pub struct MPTokenIssuance<'a> {
     pub previous_txn_lgr_seq: u32,
     /// Bitmask of which fields the issuer may mutate after creation.
     /// Stored as `sfMutableFlags` on-ledger.
+    #[serde(with = "opt_lgr_obj_flags", skip_serializing_if = "Option::is_none")]
     pub mutable_flags: Option<FlagCollection<MPTokenIssuanceMutableFlag>>,
 }
 
@@ -193,6 +195,11 @@ mod tests {
         };
 
         let serialized = serde_json::to_string(&issuance).unwrap();
+        // MutableFlags must serialize as an integer (rippled format), not an array.
+        assert!(
+            serialized.contains("\"MutableFlags\":131072"),
+            "MutableFlags should serialize as integer 131072, got: {serialized}"
+        );
         let deserialized: MPTokenIssuance = serde_json::from_str(&serialized).unwrap();
         assert_eq!(issuance, deserialized);
     }

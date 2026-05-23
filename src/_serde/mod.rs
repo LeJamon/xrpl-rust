@@ -122,6 +122,37 @@ pub(crate) mod lgr_obj_flags {
     }
 }
 
+/// Serde module for `Option<FlagCollection<F>>` fields that must round-trip as an integer
+/// (matching the rippled JSON API format) rather than a JSON array.
+pub(crate) mod opt_lgr_obj_flags {
+    use core::fmt::Debug;
+
+    use crate::_serde::{deserialize_flags, serialize_flag};
+    use crate::models::FlagCollection;
+    use serde::{Deserializer, Serialize, Serializer};
+    use strum::IntoEnumIterator;
+
+    pub fn serialize<F, S>(flags: &Option<FlagCollection<F>>, s: S) -> Result<S::Ok, S::Error>
+    where
+        F: Serialize + IntoEnumIterator,
+        S: Serializer,
+    {
+        match flags {
+            Some(f) if !f.0.is_empty() => serialize_flag(f, s),
+            Some(_) => s.serialize_u32(0),
+            None => s.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, F, D>(d: D) -> Result<Option<FlagCollection<F>>, D::Error>
+    where
+        F: Serialize + IntoEnumIterator + Debug,
+        D: Deserializer<'de>,
+    {
+        deserialize_flags(d).map(Some)
+    }
+}
+
 /// A macro to tag a struct externally. With `serde` attributes, unfortunately it is not possible to
 /// serialize a struct to json with its name as `key` and its fields as `value`. Example:
 /// `{"Example":{"Field1":"hello","Field2":"world"}}`

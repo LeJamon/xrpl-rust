@@ -37,7 +37,7 @@ pub enum MPTokenIssuanceCreateFlag {
     /// If set, indicates that individual holders must be authorized before
     /// they can hold the MPT.
     TfMPTRequireAuth = 0x00000004,
-    /// If set, indicates that this MPT can be transferred to other accounts.
+    /// If set, indicates that this MPT can be held in escrow.
     TfMPTCanEscrow = 0x00000008,
     /// If set, indicates that this MPT can be traded on the DEX.
     TfMPTCanTrade = 0x00000010,
@@ -233,6 +233,13 @@ impl<'a> MPTokenIssuanceCreate<'a> {
 
     fn _get_metadata_error(&self) -> XRPLModelResult<()> {
         if let Some(metadata) = &self.mptoken_metadata {
+            if metadata.len() % 2 != 0 || !metadata.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(XRPLModelException::InvalidValueFormat {
+                    field: "mptoken_metadata".into(),
+                    format: "even-length ASCII hex string".into(),
+                    found: metadata.as_ref().into(),
+                });
+            }
             let byte_len = metadata.len() / 2;
             if byte_len > MAX_MPT_METADATA_BYTES {
                 return Err(XRPLModelException::ValueTooLong {
@@ -470,6 +477,53 @@ mod tests {
         };
 
         assert!(txn.validate().is_ok());
+    }
+
+    #[test]
+    fn test_metadata_odd_length_error() {
+        let txn = MPTokenIssuanceCreate {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceCreate,
+                ..Default::default()
+            },
+            mptoken_metadata: Some("ABC".into()),
+            ..Default::default()
+        };
+
+        assert!(txn.validate().is_err());
+    }
+
+    #[test]
+    fn test_metadata_non_hex_error() {
+        let txn = MPTokenIssuanceCreate {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceCreate,
+                ..Default::default()
+            },
+            mptoken_metadata: Some("GGGG".into()),
+            ..Default::default()
+        };
+
+        assert!(txn.validate().is_err());
+    }
+
+    #[test]
+    fn test_transfer_fee_zero_without_flag_error() {
+        // Some(0) without TfMPTCanTransfer should still be rejected — the guard
+        // fires on is_some() regardless of value, matching rippled behaviour.
+        let txn = MPTokenIssuanceCreate {
+            common_fields: CommonFields {
+                account: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B".into(),
+                transaction_type: TransactionType::MPTokenIssuanceCreate,
+                ..Default::default()
+            },
+            transfer_fee: Some(0),
+            ..Default::default()
+        };
+
+        assert!(txn.validate().is_err());
     }
 
     #[test]
