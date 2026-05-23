@@ -29,6 +29,8 @@ pub const COMMON_NETWORK_ERRORS: &[&str] = &[
     // Faucet errors
     "Funding request timed out",
     "faucet",
+    // WS result-type mismatch from unexpected push messages (local rippled)
+    "Unexpected result type",
     // DNS resolution errors
     "dns error",
     "failed to lookup address",
