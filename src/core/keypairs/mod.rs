@@ -17,7 +17,7 @@ use crate::core::keypairs::utils::*;
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
-use rand::{Rng, rngs::OsRng};
+use rand::{rngs::OsRng, Rng};
 
 use super::exceptions::XRPLCoreResult;
 
