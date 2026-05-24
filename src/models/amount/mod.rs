@@ -9,18 +9,47 @@ use core::convert::TryInto;
 use core::str::FromStr;
 
 use bigdecimal::BigDecimal;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use strum_macros::Display;
 
 use crate::{models::Model, utils::XRP_DROPS};
 
 use super::{XRPLModelException, XRPLModelResult};
 
-#[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize, Display)]
+#[derive(Debug, PartialEq, Eq, Clone, Serialize, Display)]
 #[serde(untagged)]
 pub enum Amount<'a> {
+    // IssuedCurrencyAmount must be tried first (more specific: requires currency, issuer, value)
     IssuedCurrencyAmount(IssuedCurrencyAmount<'a>),
+    // XRPAmount must be tried second (can be string or number)
     XRPAmount(XRPAmount<'a>),
+}
+
+impl<'de, 'a> Deserialize<'de> for Amount<'a> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = serde_json::Value::deserialize(deserializer)?;
+
+        // Try IssuedCurrencyAmount first (it requires 3 fields: currency, issuer, value)
+        if value.is_object() {
+            if let Ok(issued) = serde_json::from_value::<IssuedCurrencyAmount>(value.clone()) {
+                return Ok(Amount::IssuedCurrencyAmount(issued));
+            }
+        }
+
+        // If it's a string or number, try XRPAmount
+        if value.is_string() || value.is_number() {
+            if let Ok(xrp) = serde_json::from_value::<XRPAmount>(value.clone()) {
+                return Ok(Amount::XRPAmount(xrp));
+            }
+        }
+
+        Err(serde::de::Error::custom(
+            "Amount must be a string/number (for XRP), or an object (for IssuedCurrency with currency, issuer, and value fields)"
+        ))
+    }
 }
 
 impl<'a> TryInto<BigDecimal> for Amount<'a> {
