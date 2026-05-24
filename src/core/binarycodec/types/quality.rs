@@ -42,7 +42,7 @@ pub fn encode_quality(quality: &str) -> XRPLCoreResult<Vec<u8>> {
 
     // Bounds check: exponent must be in representable range [-100, 155]
     // Prevent overflow when computing scale and creating BigDecimal
-    if exponent < -100 || exponent > 155 {
+    if !(-100..=155).contains(&exponent) {
         return Err(XRPLCoreException::XRPLUtilsError(alloc::format!(
             "Quality exponent {} out of representable range [-100, 155]",
             exponent
@@ -93,7 +93,7 @@ pub fn decode_quality(hex_str: &str) -> XRPLCoreResult<String> {
 
     // Bounds check: exponent must be in representable range [-100, 155]
     // Prevent overflow when creating BigDecimal scale
-    if exponent < -100 || exponent > 155 {
+    if !(-100..=155).contains(&exponent) {
         return Err(XRPLCoreException::XRPLUtilsError(alloc::format!(
             "Quality exponent {} out of representable range [-100, 155]",
             exponent
@@ -137,7 +137,10 @@ mod tests {
         let encoded_bytes = encoded.unwrap();
         let hex_string = hex::encode(&encoded_bytes);
         let decoded = decode_quality(&hex_string);
-        assert!(decoded.is_ok(), "Valid encoded quality should decode successfully");
+        assert!(
+            decoded.is_ok(),
+            "Valid encoded quality should decode successfully"
+        );
     }
 
     #[test]

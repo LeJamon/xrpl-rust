@@ -5,6 +5,7 @@ use serde_with::skip_serializing_none;
 
 use crate::models::{
     amount::Amount,
+    exceptions::XRPLModelException,
     transactions::{Memo, Signer, Transaction, TransactionType},
     Model, NoFlags, XRPLModelResult,
 };
@@ -101,24 +102,22 @@ impl<'a> Clawback<'a> {
         match &self.amount {
             Amount::IssuedCurrencyAmount(currency_amount) => {
                 if self.common_fields.account != currency_amount.issuer {
-                    Err(crate::models::XRPLModelException::InvalidValue {
+                    Err(XRPLModelException::InvalidValue {
                         field: "amount.issuer".into(),
                         expected: self.common_fields.account.to_string(),
                         found: currency_amount.issuer.to_string(),
-                    }
-                    .into())
+                    })
                 } else {
                     Ok(())
                 }
             }
             Amount::XRPAmount(_) => {
                 // Clawback cannot use XRP amounts
-                Err(crate::models::XRPLModelException::InvalidValue {
+                Err(XRPLModelException::InvalidValue {
                     field: "amount".into(),
                     expected: "IssuedCurrencyAmount".into(),
                     found: "XRP".into(),
-                }
-                .into())
+                })
             }
         }
     }
