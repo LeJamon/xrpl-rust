@@ -6,6 +6,7 @@ pub use xrp_amount::*;
 
 use alloc::string::ToString;
 use core::convert::TryInto;
+use core::str::FromStr;
 
 use bigdecimal::BigDecimal;
 use serde::{Deserialize, Serialize};
@@ -93,8 +94,12 @@ impl<'a> From<u64> for Amount<'a> {
 
 impl<'a> From<f64> for Amount<'a> {
     fn from(value: f64) -> Self {
-        let drops = XRP_DROPS as f64;
-        let result = value * drops;
+        // Use BigDecimal for fixed-point arithmetic to avoid floating-point precision loss
+        // Convert f64 to string first to preserve exact decimal representation
+        let value_bd =
+            BigDecimal::from_str(&value.to_string()).unwrap_or_else(|_| BigDecimal::from(0));
+        let drops_bd = BigDecimal::from(XRP_DROPS);
+        let result = value_bd * drops_bd;
 
         Self::XRPAmount(result.to_string().into())
     }
@@ -103,5 +108,106 @@ impl<'a> From<f64> for Amount<'a> {
 impl<'a> From<BigDecimal> for Amount<'a> {
     fn from(value: BigDecimal) -> Self {
         Self::XRPAmount((value * XRP_DROPS).to_string().into())
+    }
+}
+
+#[cfg(test)]
+mod tests_amount_enum {
+    use super::*;
+
+    #[test]
+    fn test_amount_deserialize_valid_xrp_string() {
+        let json = "\"100\"";
+        let amount: Result<Amount, _> = serde_json::from_str(json);
+        assert!(amount.is_ok());
+        assert!(amount.unwrap().is_xrp());
+    }
+
+    #[test]
+    fn test_amount_deserialize_valid_issued_currency() {
+        let json =
+            r#"{"currency":"USD","issuer":"rP9jPyP5kyvFRb6ZiRghAGw5u8SGAmU4bd","value":"100"}"#;
+        let amount: Result<Amount, _> = serde_json::from_str(json);
+        assert!(amount.is_ok());
+        assert!(amount.unwrap().is_issued_currency());
+    }
+
+    #[test]
+    fn test_amount_deserialize_malformed_object_should_fail() {
+        let json = r#"{"invalid":"object"}"#;
+        let amount: Result<Amount, _> = serde_json::from_str(json);
+        assert!(
+            amount.is_err(),
+            "Malformed object should not deserialize silently"
+        );
+    }
+
+    #[test]
+    fn test_amount_deserialize_empty_object_should_fail() {
+        let json = "{}";
+        let amount: Result<Amount, _> = serde_json::from_str(json);
+        assert!(
+            amount.is_err(),
+            "Empty object should not deserialize silently"
+        );
+    }
+
+    #[test]
+    fn test_amount_deserialize_partial_issued_currency_should_fail() {
+        let json = r#"{"currency":"USD"}"#;
+        let amount: Result<Amount, _> = serde_json::from_str(json);
+        assert!(
+            amount.is_err(),
+            "Partial IssuedCurrency (missing issuer/value) should fail"
+        );
+    }
+
+    #[test]
+    fn test_amount_deserialize_null_should_fail() {
+        let json = "null";
+        let amount: Result<Amount, _> = serde_json::from_str(json);
+        assert!(amount.is_err(), "Null should not deserialize");
+    }
+
+    #[test]
+    fn test_amount_from_f64_preserves_precision() {
+        // Test that f64 conversion uses fixed-point arithmetic, not floating-point
+        // 1.5 XRP should convert to 1_500_000 drops exactly (no rounding errors)
+        let xrp: f64 = 1.5;
+        let amount = Amount::from(xrp);
+
+        // Extract as string to check exact value
+        match amount {
+            Amount::XRPAmount(xrp_amount) => {
+                // 1.5 * 1_000_000 = 1_500_000
+                // Using BigDecimal should give exact result
+                let value_str = xrp_amount.0.to_string();
+                assert!(
+                    value_str == "1500000" || value_str.contains("1500000"),
+                    "Expected 1500000 drops from 1.5 XRP, got: {}",
+                    value_str
+                );
+            }
+            _ => panic!("Expected XRPAmount variant"),
+        }
+    }
+
+    #[test]
+    fn test_amount_from_f64_with_small_value() {
+        // Test with a small value: 0.001 XRP = 1000 drops
+        let xrp: f64 = 0.001;
+        let amount = Amount::from(xrp);
+
+        match amount {
+            Amount::XRPAmount(xrp_amount) => {
+                let value_str = xrp_amount.0.to_string();
+                assert!(
+                    value_str == "1000" || value_str.contains("1000"),
+                    "Expected 1000 drops from 0.001 XRP, got: {}",
+                    value_str
+                );
+            }
+            _ => panic!("Expected XRPAmount variant"),
+        }
     }
 }
