@@ -10,7 +10,7 @@ use crate::core::keypairs::derive_classic_address;
 use crate::core::keypairs::derive_keypair;
 use crate::core::keypairs::generate_seed;
 use alloc::string::String;
-use core::fmt::Display;
+use core::fmt::{Debug, Display};
 use exceptions::XRPLWalletResult;
 use zeroize::Zeroize;
 
@@ -19,7 +19,6 @@ use zeroize::Zeroize;
 ///
 /// See Cryptographic Keys:
 /// `<https://xrpl.org/cryptographic-keys.html>`
-#[derive(Debug)]
 pub struct Wallet {
     /// The seed from which the public and private keys
     /// are derived.
@@ -51,6 +50,19 @@ impl Drop for Wallet {
         self.private_key.zeroize();
         self.classic_address.zeroize();
         self.sequence.zeroize();
+    }
+}
+
+impl Debug for Wallet {
+    /// Custom Debug implementation that hides sensitive key material.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Wallet")
+            .field("seed", &"***REDACTED***")
+            .field("public_key", &"***REDACTED***")
+            .field("private_key", &"***REDACTED***")
+            .field("classic_address", &self.classic_address)
+            .field("sequence", &self.sequence)
+            .finish()
     }
 }
 
